@@ -1,8 +1,39 @@
 import os
-from typing import TypedDict, List
+from typing import TypedDict, List, Any, Annotated, Sequence
 from imap_tools import MailBox, AND
-from langchain_openai import ChatOpenAI
-from langgraph.graph import StateGraph, START, END
+from langchain_core.messages import BaseMessage
+from langgraph.graph import StateGraph, START, END, add_messages
+from langgraph.graph.state import CompiledStateGraph
+from langchain_core.tools import tool
+from langgraph.prebuilt import ToolNode, tools_condition
+
+from ai_console.llm import model_init
+
+
+class AgentState(TypedDict):
+    """Состояние агента, содержащее историю сообщений"""
+    messages: Annotated[Sequence[BaseMessage], add_messages]
+
+def chat(state: AgentState) -> dict:
+    llm_host = os.getenv("LLM_HOST")
+    llm_api_key = os.getenv("LLM_API_KEY")
+
+    llm = model_init(llm_host, llm_api_key)
+    llm_with_tools = llm.bind_tools(tools)
+    response = llm_with_tools.invoke(state["messages"])
+    return {"messages": [response]}
+
+def graph_chat_build() -> CompiledStateGraph[Any, Any, Any, Any]:
+    builder = StateGraph(AgentState)
+    builder.add_node("chat", chat)
+    builder.add_node("tools", ToolNode(tools))
+
+    builder.add_edge(START, "chat")
+    builder.add_conditional_edges("chat", tools_condition)
+    builder.add_edge("tools", "chat")
+    builder.add_edge("chat", END)
+    return builder.compile()
+
 
 class MailState(TypedDict):
     emails: List[dict]
@@ -10,6 +41,7 @@ class MailState(TypedDict):
     final_report: str
     sent_ok: bool
     processed_uids: List[str]  # UID успешно обработанных писем
+
 
 def fetch_unread(state: MailState) -> dict:
     host = os.getenv("IMAP_HOST")
@@ -32,13 +64,11 @@ def fetch_unread(state: MailState) -> dict:
                 })
     return {"emails": emails}
 
-def summarize(state: MailState) -> dict:
+
+def summarize(state: MailState, ) -> dict:
     llm_host = os.getenv("LLM_HOST")
     llm_api_key = os.getenv("LLM_API_KEY")
-    llm = ChatOpenAI(
-        base_url=llm_host,
-        api_key=llm_api_key,
-    )
+    llm = model_init(llm_host, llm_api_key)
     summaries = []
     for e in state["emails"]:
         prompt = (
@@ -53,6 +83,7 @@ def summarize(state: MailState) -> dict:
         summaries.append(f"【{e['subject']}】{resp.content.strip()}")
     return {"summaries": summaries}
 
+
 def format_report(state: MailState) -> dict:
     if not state["summaries"]:
         report = "Сегодня непрочитанных писем нет."
@@ -60,6 +91,7 @@ def format_report(state: MailState) -> dict:
         report = f"Непрочитанные письма за сегодня ({len(state['summaries'])}):\n\n" + \
                  "\n\n".join(state["summaries"])
     return {"final_report": report}
+
 
 def send_output(state: MailState) -> dict:
     """Отправка в Nextcloud, возврат флага успеха"""
@@ -69,6 +101,7 @@ def send_output(state: MailState) -> dict:
         return {"sent_ok": True}
     except Exception:
         return {"sent_ok": False}
+
 
 def mark_seen_node(state: MailState) -> dict:
     """Отмечать прочитанным только после успешной отправки"""
@@ -90,18 +123,49 @@ def mark_seen_node(state: MailState) -> dict:
 
     return {"processed_uids": uids}
 
-builder = StateGraph(MailState)
-builder.add_node("fetch", fetch_unread)
-builder.add_node("summarize", summarize)
-builder.add_node("format", format_report)
-builder.add_node("send", send_output)
-builder.add_node("mark_seen", mark_seen_node)
 
-builder.add_edge(START, "fetch")
-builder.add_edge("fetch", "summarize")
-builder.add_edge("summarize", "format")
-builder.add_edge("format", "send")
-builder.add_edge("send", "mark_seen")
-builder.add_edge("mark_seen", END)
+def graph_email_read_build() -> CompiledStateGraph[Any, Any, Any, Any]:
+    builder = StateGraph(MailState)
+    builder.add_node("fetch", fetch_unread)
+    builder.add_node("summarize", summarize)
+    builder.add_node("format", format_report)
+    builder.add_node("send", send_output)
+    builder.add_node("mark_seen", mark_seen_node)
 
-graph = builder.compile()
+    builder.add_edge(START, "fetch")
+    builder.add_edge("fetch", "summarize")
+    builder.add_edge("summarize", "format")
+    builder.add_edge("format", "send")
+    builder.add_edge("send", "mark_seen")
+    builder.add_edge("mark_seen", END)
+
+    return builder.compile()
+
+
+@tool
+def read_unread_emails() -> str:
+    """Прочитать непрочитанные письма, сделать сводку по каждому и отправить итоговый отчёт.
+
+    Используй этот инструмент, когда пользователь просит:
+    - прочитать / проверить почту
+    - сделать сводку по непрочитанным письмам
+    - отправить отчёт по почте
+    Инструмент работает только с почтой. Не вызывай его, если пользователь
+    не упоминает почту, письма, ящик, inbox или рассылку.
+    """
+
+    graph = graph_email_read_build()
+    result = graph.invoke({})
+    # result — это MailState после выполнения графа
+    final_report = result.get("final_report", "")
+    sent_ok = result.get("sent_ok", False)
+    processed = result.get("processed_uids", [])
+
+    return (
+        f"Обработано писем: {len(processed)}\n"
+        f"Отчёт отправлен: {'да' if sent_ok else 'нет'}\n\n"
+        f"{final_report}"
+    )
+
+
+tools = [read_unread_emails]
