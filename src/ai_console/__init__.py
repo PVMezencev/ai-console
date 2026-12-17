@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from ai-console!")
+"""ai-console — чат-агент для сводки по непрочитанным письмам."""

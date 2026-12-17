@@ -1,17 +1,8 @@
 from ai_console.config import ensure_imap_config
-from ai_console.agent import graph_email_read_build, graph_chat_build
+from ai_console.agent import graph_chat_build
 from langchain_core.messages import HumanMessage
 
-def run_once():
-    graph = graph_email_read_build()
-    result = graph.invoke({})
-    if result.get("sent_ok"):
-        print(f"Обработано писем: {len(result.get('processed_uids', []))}")
-    else:
-        print("Отправка не удалась — письма остались непрочитанными, "
-              "будут обработаны при следующем запуске.")
-
-if __name__ == "__main__":
+def main() -> None:
     ensure_imap_config()
     chat_history = []
     graph_chat = graph_chat_build()
@@ -36,3 +27,7 @@ if __name__ == "__main__":
         except KeyboardInterrupt:
             break
     print('Программа завершена')
+
+
+if __name__ == "__main__":
+    main()

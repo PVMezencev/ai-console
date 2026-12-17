@@ -65,7 +65,7 @@ def fetch_unread(state: MailState) -> dict:
     return {"emails": emails}
 
 
-def summarize(state: MailState, ) -> dict:
+def summarize(state: MailState) -> dict:
     llm_host = os.getenv("LLM_HOST")
     llm_api_key = os.getenv("LLM_API_KEY")
     llm = model_init(llm_host, llm_api_key)
