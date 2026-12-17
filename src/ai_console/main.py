@@ -1,6 +1,6 @@
 from ai_console.config import ensure_imap_config
-from ai_console.agent import graph_chat_build
-from langchain_core.messages import HumanMessage
+from ai_console.agent import graph_chat_build, STOP
+from langchain_core.messages import HumanMessage, ToolMessage
 
 def main() -> None:
     ensure_imap_config()
@@ -16,6 +16,11 @@ def main() -> None:
             chat_history.append(HumanMessage(content=user_input))
 
             result = graph_chat.invoke({"messages": chat_history})
+
+            if any(isinstance(m, ToolMessage) and m.content == STOP for m in result["messages"]):
+                print('AI: До свидания!')
+                break
+
             ai_message = result["messages"][-1]
             print(f"AI: {ai_message.content}")
 

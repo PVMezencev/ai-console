@@ -1,13 +1,22 @@
 import os
 from typing import TypedDict, Any, Annotated, Sequence
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, START, END, add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+from langchain_core.tools import tool
+
 from email_tools.fetch import read_unread_emails
 
+STOP = "STOP"
+
+SYSTEM_PROMPT = (
+    "Ты — чат-ассистент. Если пользователь прощается (например, "
+    "«до свидания», «на сегодня всё») или просит завершить работу / закрыть "
+    "диалог, вызови инструмент stop_and_exit."
+)
 
 class AgentState(TypedDict):
     """Состояние агента, содержащее историю сообщений"""
@@ -22,8 +31,16 @@ def chat(state: AgentState) -> dict:
         api_key=llm_api_key,
     )
     llm_with_tools = llm.bind_tools(tools)
-    response = llm_with_tools.invoke(state["messages"])
+    messages = [SystemMessage(content=SYSTEM_PROMPT)] + list(state["messages"])
+    response = llm_with_tools.invoke(messages)
     return {"messages": [response]}
+
+def _is_stop(state: AgentState) -> str:
+    last = state["messages"][-1]
+    if isinstance(last, ToolMessage) and last.content == STOP:
+        return "end"
+    return "continue"
+
 
 def graph_chat_build() -> CompiledStateGraph[Any, Any, Any, Any]:
     builder = StateGraph(AgentState)
@@ -32,9 +49,21 @@ def graph_chat_build() -> CompiledStateGraph[Any, Any, Any, Any]:
 
     builder.add_edge(START, "chat")
     builder.add_conditional_edges("chat", tools_condition)
-    builder.add_edge("tools", "chat")
-    builder.add_edge("chat", END)
+    builder.add_conditional_edges(
+        "tools", _is_stop, {"end": END, "continue": "chat"}
+    )
     return builder.compile()
 
 
-tools = [read_unread_emails]
+@tool
+def stop_and_exit() -> str:
+    """Завершить диалог.
+
+    Используй этот инструмент, когда пользователь:
+    - прощается (например, «до свидания», «на сегодня всё»);
+    - просит завершить работу / закрыть диалог.
+    """
+
+    return STOP
+
+tools = [stop_and_exit, read_unread_emails]
