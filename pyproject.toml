@@ -1,21 +1,23 @@
 [project]
 name = "ai-console"
 version = "0.1.0"
-description = "Add your description here"
+description = "Общая консоль работы с AI-агентом, который может выполнять различные поручения. Для личного использования."
 authors = [
-    { name = "pvmezencev", email = "pvmezencev@uchipro.ru" }
+    { name = "pvmezencev", email = "pvmezencev@yandex.ru" }
 ]
 requires-python = ">=3.12"
 dependencies = [
     "imap-tools>=1.17.2",
     "langchain-openai>=1.8.10",
     "langgraph>=1.3.3",
+    "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
 ]
 
 [project.scripts]
 ai-console = "ai_console.main:main"
 ai-fetch-email = "email_tools.cli:main"
+ai-system-info = "system_tools.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

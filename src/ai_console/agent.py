@@ -9,6 +9,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langchain_core.tools import tool
 
 from email_tools.fetch import read_unread_emails
+from system_tools.tools import SYSTEM_TOOLS
 
 STOP = "STOP"
 
@@ -66,4 +67,4 @@ def stop_and_exit() -> str:
 
     return STOP
 
-tools = [stop_and_exit, read_unread_emails]
+tools = [stop_and_exit, read_unread_emails, *SYSTEM_TOOLS]

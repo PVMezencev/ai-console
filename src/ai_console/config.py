@@ -29,9 +29,9 @@ def _prompt_value(key):
         raise SystemExit("Отменено — данные не введены.")
 
 
-def ensure_imap_config():
+def _ensure_keys(keys):
     load_dotenv(ENV_FILE)
-    missing = [k for k in REQUIRED if not os.getenv(k)]
+    missing = [k for k in keys if not os.getenv(k)]
     if not missing:
         return
     print("Заполните недостающие данные:")
@@ -42,3 +42,11 @@ def ensure_imap_config():
         set_key(ENV_FILE, k, v)
         os.environ[k] = v  # make it visible to the current process immediately
     print("Данные сохранены в .env")
+
+
+def ensure_imap_config():
+    _ensure_keys(REQUIRED)
+
+
+def ensure_llm_config():
+    _ensure_keys(["LLM_HOST", "LLM_API_KEY"])
