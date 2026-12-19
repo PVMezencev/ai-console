@@ -16,6 +16,9 @@ dist/
 .venv/
 venv/
 env/
+.venv-research/
+docs_dev/
+tmp/
 
 # tooling / IDE
 .pytest_cache/
