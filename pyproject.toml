@@ -13,6 +13,13 @@ dependencies = [
     "mcp>=2.3.0",
     "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+# Нужны только для снятия веб-сессии Пятёрочки/Перекрёстка (ai-prices login).
+login = [
+    "playwright>=1.40.0",
 ]
 
 [project.scripts]
@@ -20,6 +27,7 @@ ai-console = "ai_console.main:main"
 ai-fetch-email = "email_tools.cli:main"
 ai-system-info = "system_tools.cli:main"
 ai-youtrack = "youtrack_tools.cli:main"
+ai-prices = "price_tools.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

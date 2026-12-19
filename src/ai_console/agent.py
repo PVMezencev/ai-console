@@ -9,6 +9,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langchain_core.tools import tool
 
 from email_tools.fetch import read_unread_emails
+from price_tools.tools import PRICE_TOOLS
 from system_tools.tools import SYSTEM_TOOLS
 from youtrack_tools.tools import YOUTRACK_TOOLS
 
@@ -68,4 +69,4 @@ def stop_and_exit() -> str:
 
     return STOP
 
-tools = [stop_and_exit, read_unread_emails, *SYSTEM_TOOLS, *YOUTRACK_TOOLS]
+tools = [stop_and_exit, read_unread_emails, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS]
