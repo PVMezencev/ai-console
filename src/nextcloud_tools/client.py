@@ -112,18 +112,25 @@ def resolve_room(base_url: str, auth: tuple, ref: str) -> tuple[str, str]:
 
 def fetch_messages(base_url: str, auth: tuple, token: str, limit: int = 200) -> list[dict]:
     """Загружает последние сообщения комнаты (внутри периода фильтрует вызывающий код)."""
-    data = _client_get(
-        base_url,
-        f"{BASE}/chat/{token}",
-        auth,
-        params={
-            "lookIntoFuture": 0,
-            "limit": min(max(limit, 1), 200),
-            "setReadMarker": 0,
-            "markNotificationsAsRead": 0,
-            "noStatusUpdate": 1,
-        },
-    )
+    try:
+        data = _client_get(
+            base_url,
+            f"{BASE}/chat/{token}",
+            auth,
+            params={
+                "lookIntoFuture": 0,
+                "limit": min(max(limit, 1), 200),
+                "setReadMarker": 0,
+                "markNotificationsAsRead": 0,
+                "noStatusUpdate": 1,
+            },
+        )
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            raise RoomNotFoundError(
+                f"Чат «{token}» не найден (404) или нет доступа к нему."
+            )
+        raise
     raw = data.get("ocs", {}).get("data")
     if not isinstance(raw, list):
         return []
