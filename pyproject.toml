@@ -17,7 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Нужны только для снятия веб-сессии Пятёрочки/Перекрёстка (ai-prices login).
+# Playwright используется для снятия веб-сессии Пятёрочки/Перекрёстка (ai-prices login)
+# и для браузерного веб-поиска (web_tools.browser_web_search).
 login = [
     "playwright>=1.40.0",
 ]

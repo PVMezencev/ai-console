@@ -32,6 +32,8 @@
 - `get_weather` (погода) — прогноз в городе + космическая погода;
 - `get_nextcloud_chat_summary`, `send_nextcloud_chat_message` (Nextcloud Talk) —
   сводка новых сообщений за период и отправка сообщений в чаты;
+- `web_search`, `browser_web_search` (веб-поиск) — быстрый поиск через Bing
+  и браузерный поиск через Яндекс (Playwright/Firefox);
 - `list_project_issues`, `list_my_tasks`, `get_issue`, `get_issue_comments`,
   `add_issue_comment`, `move_issue_to_column` (YouTrack) — задачи, комментарии,
   мои задачи и перенос между колонками;
@@ -93,6 +95,11 @@ src/nextcloud_tools/
 ├── config.py       # автогенерация/валидация .env (URL/имя/пароль Nextcloud)
 ├── summarize.py    # парсинг периода + LLM-суммаризация сообщений чата
 ├── tools.py        # инструменты для чат-агента
+└── __init__.py
+
+src/web_tools/
+├── search.py      # Bing (HTTP, без браузера) + Яндекс через браузер (Playwright/Firefox)
+├── tools.py       # инструменты для чат-агента
 └── __init__.py
 
 src/youtrack_tools/
@@ -231,6 +238,34 @@ uv run ai-system-info --raw      # сырой отчёт без нейросет
 Чат-агент владеет инструментом `get_weather(city, days=3)` — по запросу «какая
 погода в Москве?» или «погода через 3 дня в Санкт-Петербурге» вызовет
 `get_weather` и вернёт сводку в чат.
+
+## Веб-поиск
+
+Пакет `web_tools` — инструменты веб-поиска для чат-агента.
+
+- `web_search(query, max_results=5)` — быстрый HTTP-поиск через Bing
+  (без браузера): заголовок, прямая ссылка, сниппет. Работает без браузера,
+  но Bing умеет капчиться от агрессивного трафика — тогда инструмент честно
+  возвращает ошибку.
+- `browser_web_search(query, max_results=5)` — поиск через Яндекс в браузере
+  (headless Firefox, Playwright): более устойчив к бот-защитам, нужен русский
+  контент или JavaScript-страницы. Яндекс может вернуть SmartCaptcha —
+  инструмент честно сообщает об этом и возвращает ошибку, не подделывая
+  результат; подождите и повторите попытку.
+
+Оба инструмента возвращают номерованный список результатов (заголовок, URL,
+сниппет, путь/сайт), не бросают исключений наружу (ошибка возвращается текстом).
+Свой поиск в проекте — через их импорты: `from web_tools.search import bing_search, yandex_search`.
+
+Для браузерного поиска нужен Playwright (опциональная зависимость):
+
+```bash
+uv sync --extra login
+uv run playwright install firefox
+```
+
+Если стандартный запуск Firefox не находит бинарь, инструмент повторит
+попытку с явным `executable_path` (пишем его в `PLAYWRIGHT_FIREFOX_PATH`).
 
 ## Nextcloud Talk
 

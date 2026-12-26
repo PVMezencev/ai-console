@@ -1,7 +1,5 @@
-import os
 from typing import TypedDict, Any, Annotated, Sequence
 from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, START, END, add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -14,6 +12,9 @@ from weather_tools.tools import WEATHER_TOOLS
 from nextcloud_tools.tools import NEXTCLOUD_TOOLS
 from system_tools.tools import SYSTEM_TOOLS
 from youtrack_tools.tools import YOUTRACK_TOOLS
+from web_tools.tools import WEB_TOOLS
+
+from ai_console.llm import get_llm
 
 STOP = "STOP"
 
@@ -28,13 +29,7 @@ class AgentState(TypedDict):
     messages: Annotated[Sequence[BaseMessage], add_messages]
 
 def chat(state: AgentState) -> dict:
-    llm_host = os.getenv("LLM_HOST")
-    llm_api_key = os.getenv("LLM_API_KEY")
-
-    llm = ChatOpenAI(
-        base_url=llm_host,
-        api_key=llm_api_key,
-    )
+    llm = get_llm()
     llm_with_tools = llm.bind_tools(tools)
     messages = [SystemMessage(content=SYSTEM_PROMPT)] + list(state["messages"])
     response = llm_with_tools.invoke(messages)
@@ -71,4 +66,4 @@ def stop_and_exit() -> str:
 
     return STOP
 
-tools = [stop_and_exit, read_unread_emails, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS, *WEATHER_TOOLS, *NEXTCLOUD_TOOLS]
+tools = [stop_and_exit, read_unread_emails, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS, *WEATHER_TOOLS, *NEXTCLOUD_TOOLS, *WEB_TOOLS]
