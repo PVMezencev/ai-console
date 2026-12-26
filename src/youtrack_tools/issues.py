@@ -14,6 +14,7 @@ from youtrack_tools.formatting import (
     fmt_columns,
     fmt_issue,
     fmt_issues_list,
+    fmt_my_tasks,
 )
 from youtrack_tools.rest import add_comment, set_issue_state
 
@@ -64,6 +65,40 @@ def _value_name(v):
     if isinstance(v, dict):
         return v.get("localizedName") or v.get("name")
     return v
+
+
+def _state_name(issue):
+    state = _state_of(issue)
+    return _value_name(state) or ""
+
+
+def _normalize_statuses(statuses):
+    """Нормализует список статусов: строка с запятыми или список, без пустых/дубликатов."""
+    if isinstance(statuses, str):
+        statuses = statuses.split(",")
+    result = []
+    for s in statuses or []:
+        for part in str(s).split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if part.lower() not in {r.lower() for r in result}:
+                result.append(part)
+    return result
+
+
+def _status_match(issue, status):
+    """Проверяет, подходит ли задача под фильтр статуса.
+
+    Специальные псевдо-значения: 'resolved' / 'unresolved' (по метке resolved),
+    остальное — сравнение с названием состояния (без учёта регистра).
+    """
+    key = status.lower()
+    if key == "resolved":
+        return issue.get("resolved") is not None
+    if key == "unresolved":
+        return issue.get("resolved") is None
+    return _state_name(issue).lower() == key
 
 
 def _find_issue_project_short_name(issue):
@@ -160,6 +195,46 @@ def list_project_issues(project, limit=20):
     if not isinstance(issues, list):
         return fmt_issues_list([])
     return fmt_issues_list(issues)
+
+
+def list_my_tasks(statuses=None, limit=20):
+    """Задачи, поставленные на текущего пользователя.
+
+    Без статусов — незавершённые задачи (серверный запрос 'assignee: me #Unresolved').
+    С указанными статусами — задачи, чей статус попадает в список (сравнение по имени
+    состояния, без учёта регистра; 'resolved'/'unresolved' — псевдо-статусы).
+    """
+    statuses = _normalize_statuses(statuses)
+    limit = max(1, min(limit, 100))
+    client = get_mcp_client()
+
+    if not statuses:
+        issues = client.call(
+            "search_issues",
+            {"query": "assignee: me #Unresolved", "limit": limit},
+        )
+        if not isinstance(issues, list):
+            issues = []
+        return fmt_my_tasks(issues)
+
+    filtered = []
+    skip = 0
+    while len(filtered) < limit:
+        batch = client.call(
+            "search_issues",
+            {"query": "assignee: me", "limit": 100, "skip": skip},
+        )
+        if not isinstance(batch, list) or not batch:
+            break
+        for issue in batch:
+            if any(_status_match(issue, s) for s in statuses):
+                filtered.append(issue)
+                if len(filtered) >= limit:
+                    break
+        if len(batch) < 100:
+            break
+        skip += 100
+    return fmt_my_tasks(filtered, statuses)
 
 
 def get_issue(issue_id):

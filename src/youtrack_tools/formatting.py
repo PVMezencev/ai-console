@@ -88,6 +88,36 @@ def fmt_issues_list(issues) -> str:
     return "\n\n".join(rows)
 
 
+def _state_name(issue):
+    for f in issue.get("customFields", []):
+        if f.get("name") == "State":
+            v = f.get("value")
+            if isinstance(v, dict):
+                return v.get("localizedName") or v.get("name") or ""
+            return v or ""
+    return ""
+
+
+def fmt_my_tasks(issues, statuses=None) -> str:
+    """Оформляет список задач текущего пользователя: номер, заголовок, статус."""
+    if not issues:
+        if statuses:
+            return "Задач с указанными статусами нет."
+        return "Нет незавершённых задач."
+    header = (
+        f"Мои незавершённые задачи ({len(issues)}):"
+        if not statuses
+        else f"Мои задачи ({len(issues)}):"
+    )
+    rows = []
+    for issue in issues:
+        rows.append(
+            f"{issue.get('idReadable', '?')}: {issue.get('summary') or '(без темы)'}\n"
+            f"   статус: {_state_name(issue) or '—'}"
+        )
+    return header + "\n\n" + "\n\n".join(rows)
+
+
 def fmt_columns(columns) -> str:
     """Оформляет список колонок доски: [(presentation, state_name), ...]"""
     if not columns:

@@ -9,6 +9,7 @@ from youtrack_tools.issues import (
     get_board_columns,
     get_issue,
     get_issue_comments,
+    list_my_tasks,
     list_project_issues,
     add_issue_comment,
     move_issue_to_column,
@@ -22,6 +23,10 @@ def _print_error(exc) -> None:
 
 def cmd_list(args) -> None:
     print(list_project_issues(args.project, limit=args.limit))
+
+
+def cmd_my_tasks(args) -> None:
+    print(list_my_tasks(args.status, args.limit))
 
 
 def cmd_issue(args) -> None:
@@ -62,6 +67,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("project", help="код проекта или имя (например helpdesk_dev)")
     p.add_argument("--limit", type=int, default=20, help="макс. задач (по умолчанию: 20)")
     p.set_defaults(func=cmd_list)
+
+    p = sub.add_parser("my-tasks", help="мои задачи (поставленные на меня)")
+    p.add_argument(
+        "--status",
+        action="append",
+        metavar="STATUS",
+        help="фильтр по статусу (можно повторять или через запятую). "
+        "По умолчанию выводятся незавершённые задачи",
+    )
+    p.add_argument("--limit", type=int, default=20, help="макс. задач (по умолчанию: 20)")
+    p.set_defaults(func=cmd_my_tasks)
 
     p = sub.add_parser("issue", help="данные конкретной задачи")
     p.add_argument("issue_id", help="идентификатор задачи (например FOO-123)")

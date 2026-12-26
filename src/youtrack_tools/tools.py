@@ -6,6 +6,7 @@ from youtrack_tools.issues import (
     add_issue_comment as _add_issue_comment,
     get_issue as _get_issue,
     get_issue_comments as _get_issue_comments,
+    list_my_tasks as _list_my_tasks,
     list_project_issues as _list_project_issues,
     move_issue_to_column as _move_issue_to_column,
 )
@@ -22,6 +23,20 @@ def list_project_issues(project: str, limit: int = 10) -> str:
     если пользователь спрашивает о конкретной задаче, её комментариях или статусе.
     """
     return _list_project_issues(project, limit)
+
+
+@tool
+def list_my_tasks(statuses: str = "", limit: int = 10) -> str:
+    """Список задач, поставленных на текущего пользователя YouTrack.
+
+    По умолчанию — незавершённые. Если пользователь просит вывести задачи
+    конкретного статуса или нескольких статусов, передайте их в statuses
+    (через запятую или каждое в отдельности: 'In Progress', 'To Do').
+    Статусы 'resolved'/'unresolved' работают как псевдо-значения.
+    Параметры: statuses (необязательно — имена статусов через запятую),
+    limit (макс. задач, по умолчанию 10).
+    """
+    return _list_my_tasks(statuses or None, limit)
 
 
 @tool
@@ -77,6 +92,7 @@ def move_issue_to_column(issue_id: str, column: str, board: str = "") -> str:
 
 YOUTRACK_TOOLS = [
     list_project_issues,
+    list_my_tasks,
     get_issue,
     get_issue_comments,
     add_issue_comment,
