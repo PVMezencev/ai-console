@@ -30,6 +30,8 @@
 - `get_external_ip`, `get_current_location` (геолокация) — внешний IP и
   приближённые координаты местоположения по IP;
 - `get_weather` (погода) — прогноз в городе + космическая погода;
+- `get_nextcloud_chat_summary`, `send_nextcloud_chat_message` (Nextcloud Talk) —
+  сводка новых сообщений за период и отправка сообщений в чаты;
 - `list_project_issues`, `list_my_tasks`, `get_issue`, `get_issue_comments`,
   `add_issue_comment`, `move_issue_to_column` (YouTrack) — задачи, комментарии,
   мои задачи и перенос между колонками;
@@ -86,6 +88,13 @@ src/weather_tools/
 ├── tools.py         # инструменты для чат-агента
 └── __init__.py
 
+src/nextcloud_tools/
+├── client.py       # OCS API: список комнат, сообщения, отправка (чтение не меняет маркеры прочтения)
+├── config.py       # автогенерация/валидация .env (URL/имя/пароль Nextcloud)
+├── summarize.py    # парсинг периода + LLM-суммаризация сообщений чата
+├── tools.py        # инструменты для чат-агента
+└── __init__.py
+
 src/youtrack_tools/
 ├── config.py          # автогенерация/валидация .env (токен/URL YouTrack)
 ├── mcp_client.py      # MCP-клиент: запуск npx @antikirra/youtrack-mcp (stdio)
@@ -139,6 +148,9 @@ uv sync
 | `LLM_API_KEY` | Ключ доступа к LLM                           |
 | `YOUTRACK_BASE_URL` | URL YouTrack-инстанса              |
 | `YOUTRACK_TOKEN` | Токен (permanent token) для MCP/REST  |
+| `NEXTCLOUD_URL`   | Адрес Nextcloud                |
+| `NEXTCLOUD_API_USER` | Пользователь                   |
+| `NEXTCLOUD_API_PASSWORD` | Пароль / токен приложения   |
 
 Шаблон без секретов: `.env.example`.
 
@@ -219,6 +231,32 @@ uv run ai-system-info --raw      # сырой отчёт без нейросет
 Чат-агент владеет инструментом `get_weather(city, days=3)` — по запросу «какая
 погода в Москве?» или «погода через 3 дня в Санкт-Петербурге» вызовет
 `get_weather` и вернёт сводку в чат.
+
+## Nextcloud Talk
+
+Пакет `nextcloud_tools` — инструменты для чатов Nextcloud Talk (паттерн
+повторяет `smm-bot`: OCS API `{NEXTCLOUD_URL}/ocs/v2.php/apps/spreed/api/v1`).
+
+**Чтение** — `GET /chat/{token}` (`setReadMarker=0`, `markNotificationsAsRead=0`,
+`noStatusUpdate=1` — инструменты только читают, уведомления и маркеры
+прочтения не меняются). **Отправка** — `POST /chat/{token}`. **Список комнат** —
+`GET /rooms`; чат резолвится по названию/токену/id (при нескольких подходящих
+названиях — ошибка с подсказкой).
+
+### В чате
+
+Чат-агент владеет двумя инструментами:
+`get_nextcloud_chat_summary(chat, since="сутки")` — читает сообщения чата за
+период («час», «сутки», «3 дня», «неделя», «2 недели», «48h» и т.п.) и
+суммаризирует их через LLM в одно сводное сообщение (при недоступности LLM —
+сырые сообщения); `send_nextcloud_chat_message(chat, message, processed=False,
+silent=False)` — отправляет сообщение в чат. По умолчанию отправляет **строго
+как есть**; с `processed=True` текст перед отправкой корректируется через LLM
+(сохраняя факты). Инструменты записи вызываются только по явной просьбе
+пользователя.
+
+Период парсится по секундам: «час» (1 час), «сутки» (24 часа), «неделя»
+(7 дней), а также «2 часа», «3 дня», «2 недели», «24h», «7d», «1w» и т.п.
 
 ## YouTrack
 
