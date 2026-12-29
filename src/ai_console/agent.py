@@ -7,6 +7,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langchain_core.tools import tool
 
 from email_tools.fetch import read_unread_emails
+from email_tools.reply import reply_to_email
 from price_tools.tools import PRICE_TOOLS
 from weather_tools.tools import WEATHER_TOOLS
 from nextcloud_tools.tools import NEXTCLOUD_TOOLS
@@ -68,4 +69,4 @@ def stop_and_exit() -> str:
 
     return STOP
 
-tools = [stop_and_exit, read_unread_emails, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS, *WEATHER_TOOLS, *NEXTCLOUD_TOOLS, *WEB_TOOLS, *NEWS_TOOLS, *SHOP_TOOLS]
+tools = [stop_and_exit, read_unread_emails, reply_to_email, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS, *WEATHER_TOOLS, *NEXTCLOUD_TOOLS, *WEB_TOOLS, *NEWS_TOOLS, *SHOP_TOOLS]
