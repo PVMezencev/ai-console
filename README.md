@@ -43,6 +43,8 @@
   сроками доставки; LLM-анализ вариантов и рекомендация;
 - `shop_add_to_cart` — добавление выбранного товара в корзину (через браузер,
   с честной моделью авторизации);
+- `max_list_chats`, `max_read_chat`, `max_send_message` (VK MAX) — список
+  чатов, чтение последних сообщений, отправка сообщений (с уточнением текста);
 - `list_project_issues`, `list_my_tasks`, `get_issue`, `get_issue_comments`,
   `add_issue_comment`, `move_issue_to_column` (YouTrack) — задачи, комментарии,
   мои задачи и перенос между колонками;
@@ -120,6 +122,13 @@ src/news_tools/
 ├── tools.py      # get_news_summary → инструмент для чат-агента
 └── __init__.py
 
+src/max_tools/
+├── config.py       # .env: MAX_TOKEN / MAX_DEVICE_ID
+├── messages.py     # чистая логика: фильтр чатов, имена, формат сообщений
+├── client.py       # async-обёртки над python-max-client (login, чаты, сообщения)
+├── tools.py        # max_list_chats, max_read_chat, max_send_message
+└── __init__.py
+
 src/shop_tools/
 ├── services.py   # конфиг WB/Ozon/Avito (URL, селекторы, URL входа)
 ├── client.py     # WB HTTP-клиент (приватный API) + фабрика браузера (Playwright)
@@ -160,6 +169,8 @@ src/price_tools/
 - YouTrack (только для инструментов пакета `youtrack_tools`)
 - Playwright + Chromium (только для снятия сессии Пятёрочки/Перекрёстка —
   опциональная зависимость `login`)
+- VK MAX-аккаунт (только для инструментов пакета `max_tools`) — токен сессии
+  из `python-max-client`
 
 ## Установка
 
@@ -190,6 +201,8 @@ uv sync
 | `SMTP_USER` / `SMTP_PASSWORD` | Учётные данные для отправки       |
 | `SMTP_FROM` | Адрес отправителя (по умолчанию = `SMTP_USER`) |
 | `SMTP_USE_SSL` | `true` — прямой SSL (порт 465)            |
+| `MAX_TOKEN` | Токен сессии VK MAX                    |
+| `MAX_DEVICE_ID` | device id токена (опционально)      |
 
 Шаблон без секретов: `.env.example`.
 
@@ -233,6 +246,32 @@ uv run ai-console
 **Ограничения (честно):** инструмент отправляет ответы **текстовый режим без
 вложений**, от имени заданного адреса; контакты и получателя агент выбирает из
 исходного письма. Расширения (HTML, вложения) — вне scope.
+
+## VK MAX (чтение и отправка сообщений)
+
+Пакет `max_tools` — инструменты MAX-аккаунта через `python-max-client`
+(WebSocket `ws-api.oneme.ru`, токен-аутентификация через `login_by_token`).
+
+**Tools:**
+- `max_list_chats(limit=20)` — список чатов (id, имя, тип, участники).
+- `max_read_chat(chat, count=15)` — последние сообщения чата с именами отправителей;
+  `chat` — имя или id.
+- `max_send_message(chat, text, reply_to=None)` — отправка сообщения;
+  `reply_to` — id сообщения для ответа.
+
+**Диалог по отправке:** если текст ответа не указан сразу, инструмент не шлёт ничего —
+он возвращает запрос уточнения, и агент спрашивает пользователя, какой текст отправить.
+Если чат не найден/неоднозначный — инструмент возвращает список кандидатов.
+
+**Авторизация (честно):** инструмент использует только токен сессии из `.env`
+(`MAX_TOKEN`, `MAX_DEVICE_ID` опционально). Без токена — честное сообщение с инструкцией,
+без импровизаций. Получить токен можно один раз через python-max-client
+(телефон + SMS-код; session file `max_session.txt` формата `device_id\ntoken`,
+см. пример репозитория). Репозиторий библиотеки:
+https://github.com/huxuxuya/python-max-client
+
+**Ограничения (честно):** отправка текста без вложений; чтение — последние N сообщений;
+имена отправителей резолвятся через `resolve_users` (best-effort, без импровизаций).
 
 ## Системные утилиты (Linux)
 
