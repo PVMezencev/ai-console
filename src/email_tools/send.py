@@ -84,6 +84,24 @@ def build_reply_message(original: dict, text: str, from_addr: str) -> EmailMessa
     return msg
 
 
+def build_new_message(subject, body, to_list, cc_list=None, bcc_list=None, from_addr=""):
+    """Собирает новое письмо (без отправки).
+
+    to_list — основной получатель (To); cc_list/bcc_list — копия (Cc/Bcc).
+    """
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = from_addr
+    msg["To"] = ", ".join(to_list) if to_list else ""
+    if cc_list:
+        msg["Cc"] = ", ".join(cc_list)
+    if bcc_list:
+        msg["Bcc"] = ", ".join(bcc_list)
+    msg["Date"] = formatdate(localtime=True)
+    msg.set_content(body or "")
+    return msg
+
+
 def send_message(msg: EmailMessage, config: dict) -> None:
     """Отправляет готовое письмо по SMTP. Бросает исключение при ошибке."""
     if not config.get("host"):
