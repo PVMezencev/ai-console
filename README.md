@@ -48,6 +48,8 @@
   с честной моделью авторизации);
 - `max_list_chats`, `max_read_chat`, `max_send_message` (VK MAX) — список
   чатов, чтение последних сообщений, отправка сообщений (с уточнением текста);
+- `vk_list_conversations`, `vk_read_messages`, `vk_send_message` (VK) — список
+  диалогов, чтение последних сообщений, отправка сообщений (с уточнением текста);
 - `list_project_issues`, `list_my_tasks`, `get_issue`, `get_issue_comments`,
   `add_issue_comment`, `move_issue_to_column` (YouTrack) — задачи, комментарии,
   мои задачи и перенос между колонками;
@@ -133,6 +135,13 @@ src/max_tools/
 ├── tools.py        # max_list_chats, max_read_chat, max_send_message
 └── __init__.py
 
+src/vk_tools/
+├── config.py       # .env: VK_TOKEN / VK_COOKIES_JSON / VK_TIMEOUT
+├── messages.py     # чистая логика: диалоги, имена, выбор целей, формат сообщений
+├── client.py       # async-обёртки над vkx + маппинг ошибок VK
+├── tools.py        # vk_list_conversations, vk_read_messages, vk_send_message
+└── __init__.py
+
 src/shop_tools/
 ├── services.py   # конфиг WB/Ozon/Avito (URL, селекторы, URL входа)
 ├── client.py     # WB HTTP-клиент (приватный API) + фабрика браузера (Playwright)
@@ -174,6 +183,9 @@ src/price_tools/
 - Playwright + Chromium (только для снятия сессии Пятёрочки/Перекрёстка —
   опциональная зависимость `login`)
 - VK MAX-аккаунт (только для инструментов пакета `max_tools`) — токен сессии
+  (телефон + SMS-код; см. README);
+- VK-аккаунт (только для инструментов пакета `vk_tools`) — веб-cookies или
+  статичный токен;
   из `python-max-client`
 
 ## Установка
@@ -207,6 +219,9 @@ uv sync
 | `SMTP_USE_SSL` | `true` — прямой SSL (порт 465)            |
 | `MAX_TOKEN` | Токен сессии VK MAX                    |
 | `MAX_DEVICE_ID` | device id токена (опционально)      |
+| `VK_TOKEN` | статичный токен VK API                |
+| `VK_COOKIES_JSON` | путь к JSON cookies (vkqr) или inline-JSON |
+| `VK_TIMEOUT` | таймаут ответа VK в секундах (по умолчанию 30) |
 
 Шаблон без секретов: `.env.example`.
 
@@ -273,6 +288,40 @@ uv run ai-console
 (телефон + SMS-код; session file `max_session.txt` формата `device_id\ntoken`,
 см. пример репозитория). Репозиторий библиотеки:
 https://github.com/huxuxuya/python-max-client
+
+## VK (чтение и отправка сообщений)
+
+Пакет `vk_tools` — инструменты личного VK-аккаунта через
+[vkx](https://github.com/matrixd0t/vkx) (async-клиент VK API, cookies-авторизация,
+батчинг execute, автопагинация). Библиотека устанавливается из git:
+`vkx @ git+https://github.com/matrixd0t/vkx.git`.
+
+**Tools:**
+- `vk_list_conversations(limit=20)` — список диалогов (№, иконка, имя, peer_id,
+  непрочитано, последнее сообщение).
+- `vk_read_messages(conversation, count=15)` — последние сообщения диалога с именами
+  отправителей; `conversation` — номер из списка, peer_id или имя.
+- `vk_send_message(conversation, text, reply_to=None)` — отправка сообщения;
+  `reply_to` — id сообщения для ответа.
+
+**Диалог при отправке:** если текст сообщения не указан сразу, инструмент не шлёт
+ничего — он возвращает запрос уточнения, и агент спрашивает пользователя, какой
+текст отправить. Если диалог не найден/неоднозначный — инструмент возвращает
+список кандидатов.
+
+**Авторизация (честно):** инструмент использует только cookies/токен из `.env`
+(`VK_COOKIES_JSON` или `VK_TOKEN`). Без них — честное сообщение с инструкцией,
+без импровизаций. Cookies (`p` + `remixsid`) получить разово из браузера
+(F12 → Application → Cookies); либо статичный токен VK API (`VK_TOKEN`).
+
+**Ошибки и таймауты:** ошибки переводятся в осмысленные сообщения (токен/cookies
+недействительны, капча, троттлинг, таймаут, сеть, разбор ответа). Таймаут
+ожидания ответа (`VK_TIMEOUT`, по умолчанию 30 с) — инструмент не висит и не
+импровизирует результат: либо честный результат, либо сообщение об ошибке.
+
+**Ограничения (честно):** отправка текста без вложений; чтение — последние N
+сообщений; имя диалога для чатов/сообществ выводится по peer_id, если VK не
+отдала имя.
 
 **Ограничения (честно):** отправка текста без вложений; чтение — последние N сообщений;
 имена отправителей резолвятся через `resolve_users` (best-effort, без импровизаций).

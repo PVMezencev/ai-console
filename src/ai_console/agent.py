@@ -18,6 +18,7 @@ from web_tools.tools import WEB_TOOLS
 from news_tools.tools import NEWS_TOOLS
 from shop_tools.tools import SHOP_TOOLS
 from max_tools.tools import MAX_TOOLS
+from vk_tools.tools import VK_TOOLS
 
 from ai_console.llm import get_llm
 
@@ -71,4 +72,4 @@ def stop_and_exit() -> str:
 
     return STOP
 
-tools = [stop_and_exit, read_unread_emails, reply_to_email, send_email, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS, *WEATHER_TOOLS, *NEXTCLOUD_TOOLS, *WEB_TOOLS, *NEWS_TOOLS, *SHOP_TOOLS, *MAX_TOOLS]
+tools = [stop_and_exit, read_unread_emails, reply_to_email, send_email, *SYSTEM_TOOLS, *YOUTRACK_TOOLS, *PRICE_TOOLS, *WEATHER_TOOLS, *NEXTCLOUD_TOOLS, *WEB_TOOLS, *NEWS_TOOLS, *SHOP_TOOLS, *MAX_TOOLS, *VK_TOOLS]
