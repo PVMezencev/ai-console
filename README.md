@@ -50,6 +50,8 @@
   чатов, чтение последних сообщений, отправка сообщений (с уточнением текста);
 - `vk_list_conversations`, `vk_read_messages`, `vk_send_message` (VK) — список
   диалогов, чтение последних сообщений, отправка сообщений (с уточнением текста);
+- `telegram_list_dialogs`, `telegram_read_messages`, `telegram_send_message` (Telegram) —
+  список диалогов, чтение последних сообщений, отправка сообщений (с уточнением текста);
 - `list_project_issues`, `list_my_tasks`, `get_issue`, `get_issue_comments`,
   `add_issue_comment`, `move_issue_to_column` (YouTrack) — задачи, комментарии,
   мои задачи и перенос между колонками;
@@ -135,6 +137,13 @@ src/max_tools/
 ├── tools.py        # max_list_chats, max_read_chat, max_send_message
 └── __init__.py
 
+src/telegram_tools/
+├── config.py       # .env: TELEGRAM_API_ID / TELEGRAM_API_HASH / TELEGRAM_SESSION / TELEGRAM_TIMEOUT
+├── messages.py     # чистая логика: имена, формат сообщений, выбор целей
+├── client.py       # async-обёртки над kurigram + маппинг ошибок + таймауты
+├── tools.py        # telegram_list_dialogs, telegram_read_messages, telegram_send_message
+└── __init__.py
+
 src/vk_tools/
 ├── config.py       # .env: VK_TOKEN / VK_COOKIES_JSON / VK_TIMEOUT
 ├── messages.py     # чистая логика: диалоги, имена, выбор целей, формат сообщений
@@ -186,6 +195,8 @@ src/price_tools/
   (телефон + SMS-код; см. README);
 - VK-аккаунт (только для инструментов пакета `vk_tools`) — веб-cookies или
   статичный токен;
+- Telegram-аккаунт (только для инструментов пакета `telegram_tools`) — api_id/api_hash
+  и session string;
   из `python-max-client`
 
 ## Установка
@@ -222,6 +233,10 @@ uv sync
 | `VK_TOKEN` | статичный токен VK API                |
 | `VK_COOKIES_JSON` | путь к JSON cookies (vkqr) или inline-JSON |
 | `VK_TIMEOUT` | таймаут ответа VK в секундах (по умолчанию 30) |
+| `TELEGRAM_API_ID` | api id из https://my.telegram.org      |
+| `TELEGRAM_API_HASH` | api hash из https://my.telegram.org   |
+| `TELEGRAM_SESSION` | session string (экспорт после первого входа) |
+| `TELEGRAM_TIMEOUT` | таймаут в секундах (по умолчанию 30)   |
 
 Шаблон без секретов: `.env.example`.
 
@@ -322,6 +337,43 @@ https://github.com/huxuxuya/python-max-client
 **Ограничения (честно):** отправка текста без вложений; чтение — последние N
 сообщений; имя диалога для чатов/сообществ выводится по peer_id, если VK не
 отдала имя.
+
+## Telegram (чтение и отправка сообщений)
+
+Пакет `telegram_tools` — инструменты личного Telegram-аккаунта через
+[kurigram](https://github.com/kurigram-org/kurigram) (async MTProto-клиент;
+устанавливается из git). Библиотека работает в in-memory сессии — файлов сессий
+на диске нет.
+
+**Tools:**
+- `telegram_list_dialogs(limit=20)` — список диалогов (№, иконка, имя, id,
+  непрочитано, последнее сообщение).
+- `telegram_read_messages(chat, count=15)` — последние сообщения диалога с именами
+  отправителей; `chat` — номер из списка, chat_id или имя.
+- `telegram_send_message(chat, text, reply_to=None)` — отправка сообщения;
+  `reply_to` — id сообщения для ответа.
+
+**Диалог при отправке:** если текст сообщения не указан сразу, инструмент не шлёт
+ничего — он возвращает запрос уточнения, и агент спрашивает пользователя, какой
+текст отправить. Если диалог не найден/неоднозначный — инструмент возвращает
+список кандидатов.
+
+**Авторизация (честно):** инструмент использует только session string из `.env`
+(`TELEGRAM_SESSION`). Серверу не нужно вводить телефон и код — сессия уже в
+`.env`. Без сессии — честное сообщение с инструкцией, без импровизаций.
+Get заранее: при первом запуске выполнить однократный вход
+(`app = Client(...); await app.start(); await app.export_session_string()`)
+и положить строку в `.env`. Session string НЕ коммитится.
+
+**Ошибки и таймауты:** ошибки переводятся в осмысленные сообщения (сессия
+недействительна, пароль 2FA, троттлинг с ожидаемым временем ожидания, таймаут,
+неверная команда, неизвестная ошибка). Таймаут ожидания (`TELEGRAM_TIMEOUT`,
+по умолчанию 30 с) — инструмент не висит: либо честный результат, либо сообщение
+об ошибке. Авто-ожидание троттлинга выключено (`sleep_threshold=0`) — инструмент
+не блокируется и честно сообщает, сколько подождать.
+
+**Ограничения (честно):** отправка текста без вложений; чтение — последние N
+сообщений; имя диалога — по full_name/title Telegram, fallback на id.
 
 **Ограничения (честно):** отправка текста без вложений; чтение — последние N сообщений;
 имена отправителей резолвятся через `resolve_users` (best-effort, без импровизаций).

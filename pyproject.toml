@@ -16,6 +16,7 @@ dependencies = [
     "httpx>=0.27.0",
     "python-max-client>=1.0.2",
     "vkx",
+    "kurigram",
 ]
 
 [project.optional-dependencies]
@@ -38,3 +39,4 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 vkx = { git = "https://github.com/matrixd0t/vkx.git" }
+kurigram = { git = "https://github.com/kurigram-org/kurigram.git" }
